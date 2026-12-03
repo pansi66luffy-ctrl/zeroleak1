@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ZeroLeak — Reversible AI Privacy Firewall</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand">
+        <div class="logo">ZL</div>
+        <div>
+          <h1>ZeroLeak <span style="color: var(--emerald); font-size: 13px; font-weight: 500;">Enterprise Proxy</span></h1>
+          <p>Client-Side Reversible AI Privacy Firewall &bull; Regex + Verhoeff + Luhn + Shannon Entropy</p>
+        </div>
+      </div>
+
+      <div class="header-controls">
+        <span class="badge safe"><span class="dot"></span> 100% Local RAM Vault</span>
+        <button class="btn-secondary" id="exportAuditBtn">Export DPDP Audit Receipt</button>
+        <button class="btn-secondary btn-danger" id="wipeBtn">Wipe Vault</button>
+      </div>
+    </header>
+
+    <!-- METRICS STRIP -->
+    <div class="metrics">
+      <div class="metric-card">
+        <div>
+          <div class="metric-label">Entities Intercepted</div>
+          <div class="metric-value amber" id="statCount">0</div>
+        </div>
+        <span class="step-tag step-firewall">SCRUBBED</span>
+      </div>
+      <div class="metric-card">
+        <div>
+          <div class="metric-label">Private Bytes Blocked</div>
+          <div class="metric-value cyan" id="statBytes">0 B</div>
+        </div>
+        <span class="step-tag step-cyan">ZERO-LEAK</span>
+      </div>
+      <div class="metric-card">
+        <div>
+          <div class="metric-label">Token Parity Guard</div>
+          <div class="metric-value emerald" id="statParity">READY</div>
+        </div>
+        <span class="step-tag step-restore">VERIFIED</span>
+      </div>
+      <div class="metric-card">
+        <div>
+          <div class="metric-label">Proxy Audit Hash (SHA-256)</div>
+          <div class="metric-value hash" id="statHash">AWAITING SEND</div>
+        </div>
+        <span class="step-tag step-violet">DPDP LOG</span>
+      </div>
+    </div>
+
+    <!-- TOOLBAR: PRESETS + CUSTOM TERMS + RULE FILTERS -->
+    <div class="toolbar">
+      <div class="toolbar-row">
+        <div class="presets">
+          <span class="toolbar-label">Stage Presets:</span>
+          <button class="btn-chip" data-preset="hr">HR Offer Letter</button>
+          <button class="btn-chip" data-preset="fintech">FinTech Refund</button>
+          <button class="btn-chip" data-preset="devops">DevOps Leak + Entropy</button>
+        </div>
+        <div class="custom-policy">
+          <span class="toolbar-label">Custom Confidential Terms:</span>
+          <input type="text" id="customTermsInput" value="Project Titan, NovaTech" placeholder="Comma-separated (e.g. Project Orion, SecretClient)" />
+        </div>
+      </div>
+
+      <div class="filters" id="filterBar">
+        <span class="toolbar-label">Active Layers:</span>
+        <label class="filter-pill active"><input type="checkbox" data-rule="AADHAAR" checked /> Aadhaar (Verhoeff)</label>
+        <label class="filter-pill active"><input type="checkbox" data-rule="PAN" checked /> PAN</label>
+        <label class="filter-pill active"><input type="checkbox" data-rule="UPI_ID" checked /> UPI</label>
+        <label class="filter-pill active"><input type="checkbox" data-rule="CARD" checked /> Card (Luhn)</label>
+        <label class="filter-pill active"><input type="checkbox" data-rule="PHONE" checked /> Phone</label>
+        <label class="filter-pill active"><input type="checkbox" data-rule="EMAIL" checked /> Email</label>
+        <label class="filter-pill active"><input type="checkbox" data-rule="API_KEY" checked /> API Keys / JWT</label>
+        <label class="filter-pill active"><input type="checkbox" data-rule="HIGH_ENTROPY" checked /> Unknown Secrets (Entropy)</label>
+        <label class="filter-pill active"><input type="checkbox" data-rule="AMOUNT" checked /> Salary / ₹</label>
+        <label class="filter-pill active"><input type="checkbox" data-rule="PERSON" checked /> Names</label>
+        <label class="filter-pill active"><input type="checkbox" data-rule="CUSTOM" checked /> Custom Policy</label>
+      </div>
+    </div>
+
+    <!-- 3-COLUMN WORKSPACE -->
+    <div class="grid-3">
+      <!-- PANEL 1 -->
+      <section class="panel">
+        <div class="panel-header">
+          <div class="panel-title">
+            <span class="step-tag step-local">1. Local Input</span>
+            Raw Prompt or File
+          </div>
+          <span style="font-size: 11px; color: var(--muted);">Never leaves browser</span>
+        </div>
+        <div class="panel-body">
+          <div class="drop-zone" id="dropZone">
+            Drop a <strong>.txt, .csv, .json, .env</strong> file here — or click to load
+            <input type="file" id="fileInput" accept=".txt,.csv,.json,.env,.md,.log" hidden />
+          </div>
+          <textarea id="rawInput" placeholder="Paste sensitive records or drop a file..."></textarea>
+        </div>
+        <div class="panel-footer">
+          <span style="font-size: 11px; color: var(--muted);" id="inputInfo">Real-time interception active</span>
+          <button class="btn-secondary" id="clearInputBtn">Clear</button>
+        </div>
+      </section>
+
+      <!-- PANEL 2 -->
+      <section class="panel">
+        <div class="panel-header">
+          <div class="panel-title">
+            <span class="step-tag step-firewall">2. Firewall</span>
+            Sanitized Payload Sent to Proxy
+          </div>
+          <span style="font-size: 11px; color: var(--amber);">0 PII Bytes</span>
+        </div>
+        <div class="panel-body">
+          <div class="output-box" id="scrubbedOutput">
+            <span class="empty-state">Tokenized prompt appears here in real time...</span>
+          </div>
+        </div>
+        <div class="panel-footer">
+          <span style="font-size: 11px; color: var(--emerald);" id="firewallStatus">Ready</span>
+          <button class="btn-primary" id="sendBtn">Send via Local Proxy &rarr;</button>
+        </div>
+      </section>
+
+      <!-- PANEL 3 -->
+      <section class="panel">
+        <div class="panel-header">
+          <div class="panel-title">
+            <span class="step-tag step-restore">3. Rehydrated</span>
+            Final Output
+          </div>
+          <div class="view-toggle">
+            <button id="viewRestoredBtn" class="active">Local (Restored)</button>
+            <button id="viewCloudBtn">Raw Cloud Reply</button>
+          </div>
+        </div>
+        <div class="panel-body">
+          <div class="parity-banner" id="parityBanner"></div>
+          <div class="output-box" id="finalOutput">
+            <span class="empty-state">Click "Send via Local Proxy" to inspect packet logs and watch real values restore locally...</span>
+          </div>
+        </div>
+        <div class="panel-footer">
+          <span style="font-size: 11px; color: var(--muted);" id="outputStatus">Waiting for proxy call</span>
+          <button class="btn-secondary" id="copyBtn">Copy Restored Text</button>
+        </div>
+      </section>
+    </div>
+
+    <!-- BOTTOM PANELS -->
+    <div class="grid-2">
+      <div class="sub-panel">
+        <div class="panel-header">
+          <div class="panel-title">Ephemeral RAM Token Vault</div>
+          <button class="btn-secondary" id="blurVaultBtn">Hide Real Values</button>
+        </div>
+        <div style="max-height: 220px; overflow-y: auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>Token</th>
+                <th>Category</th>
+                <th>Detection Layer</th>
+                <th>Real Value (Local Only)</th>
+              </tr>
+            </thead>
+            <tbody id="vaultTableBody">
+              <tr><td colspan="4" class="empty-state">No sensitive entities vaulted yet.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="sub-panel">
+        <div class="panel-header">
+          <div class="panel-title">Node.js Proxy Packet &amp; Compliance Inspector</div>
+          <span class="badge safe" style="padding: 3px 9px; font-size: 11px;">Defense-in-Depth Active</span>
+        </div>
+        <div class="packet-log" id="packetLog">// Click "Send via Local Proxy" to inspect the live outbound JSON packet and server audit hash...</div>
+      </div>
+    </div>
+  </div>
+
+  <script src="detector.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
