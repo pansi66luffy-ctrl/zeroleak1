@@ -1,9 +1,8 @@
 (() => {
-  // Prevent duplicate injection
   if (document.getElementById("zeroleak-ext-host")) return;
 
-  const vault = new Map();        // "[PAN_1]" -> "ABCDE1234F"
-  const reverseVault = new Map(); // "ABCDE1234F" -> "[PAN_1]"
+  const vault = new Map();
+  const reverseVault = new Map();
   const counters = {};
   let lastEditable = null;
 
@@ -18,7 +17,6 @@
     { type: "AMOUNT", rx: /(?:₹|Rs\.?\s?|INR\s?|\$)\s?\d{1,3}(?:,\d{2,3})*(?:\.\d{1,2})?(?:\s?(?:LPA|lakhs?|crores?|k|K))?/g }
   ];
 
-  // Track whichever text box or chat input the user clicks into
   document.addEventListener("focusin", (e) => {
     const el = e.target;
     if (
@@ -69,19 +67,14 @@
   }
 
   function setText(el, val) {
-    if (el.isContentEditable) {
-      el.innerText = val;
-    } else {
-      el.value = val;
-    }
-    // Dispatch input event so React/Next.js apps (ChatGPT/Gemini) see the updated value
+    if (el.isContentEditable) el.innerText = val;
+    else el.value = val;
     el.dispatchEvent(new Event("input", { bubbles: true }));
   }
 
-  // Build isolated Shadow DOM widget so site CSS never breaks our shield
   const host = document.createElement("div");
   host.id = "zeroleak-ext-host";
-  host.style.cssText = "position:fixed;bottom:18px;right:18px;z-index:2147483647;";
+  host.style.cssText = "position:fixed;bottom:24px;right:24px;z-index:2147483647;";
   const shadow = host.attachShadow({ mode: "open" });
 
   shadow.innerHTML = `
@@ -94,19 +87,38 @@
         border-radius: 14px;
         padding: 10px 12px;
         box-shadow: 0 12px 32px rgba(0,0,0,0.45);
-        width: 245px;
+        width: 255px;
+        user-select: none;
       }
+      .wrap.minimized { width: auto; padding: 8px 12px; }
+      .wrap.minimized .body { display: none; }
       .top {
         display: flex;
         align-items: center;
         justify-content: space-between;
-        margin-bottom: 8px;
+        gap: 8px;
+        cursor: grab;
       }
+      .top:active { cursor: grabbing; }
       .title { font-size: 12px; font-weight: 700; display: flex; align-items: center; gap: 6px; }
       .dot { width: 8px; height: 8px; border-radius: 50%; background: #10b981; box-shadow: 0 0 8px #10b981; }
+      .right-ctrl { display: flex; align-items: center; gap: 6px; }
       .count { font-size: 10px; background: rgba(16,185,129,0.16); color: #6ee7b7; padding: 2px 7px; border-radius: 99px; font-weight: 700; }
+      .min-btn {
+        background: #1e293b;
+        color: #cbd5e1;
+        border: 1px solid #334155;
+        border-radius: 6px;
+        width: 22px;
+        height: 22px;
+        font-size: 13px;
+        line-height: 1;
+        cursor: pointer;
+        padding: 0;
+      }
+      .body { margin-top: 8px; }
       .btns { display: flex; gap: 6px; margin-bottom: 6px; }
-      button {
+      .action-btn {
         flex: 1;
         border: none;
         border-radius: 8px;
@@ -119,23 +131,68 @@
       .restore { background: #1e293b; color: #e2e8f0; border: 1px solid #334155; }
       .status { font-size: 10px; color: #94a3b8; line-height: 1.35; }
     </style>
-    <div class="wrap">
-      <div class="top">
+    <div class="wrap" id="zlWrap">
+      <div class="top" id="zlDragBar" title="Drag to move">
         <div class="title"><span class="dot"></span> ZeroLeak Shield</div>
-        <span class="count" id="zlCount">0 vaulted</span>
+        <div class="right-ctrl">
+          <span class="count" id="zlCount">0 vaulted</span>
+          <button class="min-btn" id="zlMinBtn" title="Minimize / Expand">−</button>
+        </div>
       </div>
-      <div class="btns">
-        <button class="scrub" id="zlScrub">Scrub Input</button>
-        <button class="restore" id="zlRestore">Restore Text</button>
+      <div class="body">
+        <div class="btns">
+          <button class="action-btn scrub" id="zlScrub">Scrub Input</button>
+          <button class="action-btn restore" id="zlRestore">Restore Text</button>
+        </div>
+        <div class="status" id="zlStatus">Drag bar to move. Click input, then Scrub.</div>
       </div>
-      <div class="status" id="zlStatus">Click any text box, then hit Scrub before sending.</div>
     </div>
   `;
 
   document.documentElement.appendChild(host);
 
+  const wrap = shadow.getElementById("zlWrap");
+  const dragBar = shadow.getElementById("zlDragBar");
+  const minBtn = shadow.getElementById("zlMinBtn");
   const statusEl = shadow.getElementById("zlStatus");
   const countEl = shadow.getElementById("zlCount");
+
+  // Smooth Drag Anywhere Logic
+  let isDragging = false;
+  let offsetX = 0;
+  let offsetY = 0;
+
+  dragBar.addEventListener("mousedown", (e) => {
+    if (e.target === minBtn) return;
+    isDragging = true;
+    const rect = host.getBoundingClientRect();
+    offsetX = e.clientX - rect.left;
+    offsetY = e.clientY - rect.top;
+    host.style.left = `${rect.left}px`;
+    host.style.top = `${rect.top}px`;
+    host.style.right = "auto";
+    host.style.bottom = "auto";
+    e.preventDefault();
+  });
+
+  document.addEventListener("mousemove", (e) => {
+    if (!isDragging) return;
+    const maxX = window.innerWidth - host.offsetWidth;
+    const maxY = window.innerHeight - host.offsetHeight;
+    const nextX = Math.max(0, Math.min(e.clientX - offsetX, maxX));
+    const nextY = Math.max(0, Math.min(e.clientY - offsetY, maxY));
+    host.style.left = `${nextX}px`;
+    host.style.top = `${nextY}px`;
+  });
+
+  document.addEventListener("mouseup", () => {
+    isDragging = false;
+  });
+
+  minBtn.addEventListener("click", () => {
+    wrap.classList.toggle("minimized");
+    minBtn.textContent = wrap.classList.contains("minimized") ? "+" : "−";
+  });
 
   function updateCount() {
     countEl.textContent = `${vault.size} vaulted`;
@@ -150,13 +207,10 @@
     setText(lastEditable, out);
     updateCount();
     statusEl.textContent =
-      count > 0
-        ? `Masked ${count} secret(s) locally. Safe to submit!`
-        : "No raw PII detected in active box.";
+      count > 0 ? `Masked ${count} secret(s) locally. Safe to submit!` : "No raw PII detected in active box.";
   });
 
   shadow.getElementById("zlRestore").addEventListener("click", async () => {
-    // 1. If user highlighted AI reply text on screen, restore it and copy to clipboard
     const selected = window.getSelection().toString();
     if (selected && /\[[A-Z_]+_\d+\]/.test(selected)) {
       const { out, restoredCount } = restoreString(selected);
@@ -166,7 +220,6 @@
         return;
       }
     }
-    // 2. Otherwise restore tokens inside the active text box
     if (lastEditable) {
       const { out, restoredCount } = restoreString(getText(lastEditable));
       setText(lastEditable, out);

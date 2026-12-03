@@ -194,9 +194,13 @@ app.get("/api/logs", (req, res) => {
   res.json({ logs: auditLogs });
 });
 
-app.listen(PORT, () => {
-  console.log(`\x1b[32m[ZeroLeak Proxy]\x1b[0m Running at http://localhost:${PORT}`);
-  console.log(
-    `[AI Mode] ${process.env.GEMINI_API_KEY ? "Live Gemini API Enabled" : "100% Offline Stage-Safe Mode"}`
-  );
-});
+if (!process.env.VERCEL) {
+  app.listen(PORT, () => {
+    console.log(`\x1b[32m[ZeroLeak Proxy]\x1b[0m Running at http://localhost:${PORT}`);
+    console.log(
+      `[AI Mode] ${process.env.GEMINI_API_KEY ? "Live Gemini API Enabled" : "100% Offline Stage-Safe Mode"}`
+    );
+  });
+}
+
+module.exports = app;
