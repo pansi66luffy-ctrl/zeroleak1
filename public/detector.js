@@ -1,8 +1,8 @@
 // ZeroLeak Multi-Layer Local Detection Engine
 // Layer 1: Deterministic Indian/Global PII Regex
 // Layer 2: Mathematical Checksums (Verhoeff for Aadhaar, Luhn for Cards)
-// Layer 3: Shannon Entropy Scanner for Unknown Secrets/Passwords
-// Layer 4: User-Defined Confidential Terms (e.g., "Project Titan")
+// Layer 3: Custom Enterprise Confidential Terms (e.g., "Project Titan")
+// Layer 4: Shannon Entropy Scanner for Unknown Secrets/Passwords
 
 (function (global) {
   // --- VERHOEFF CHECKSUM TABLES (Official UIDAI Aadhaar Validation) ---
@@ -62,13 +62,22 @@
 
   function looksLikeHighEntropySecret(word) {
     if (word.length < 16 || word.length > 140) return false;
-    if (/^https?:\/\//i.test(word) || word.startsWith("[")) return false;
+    if (/^https?:\/\//i.test(word) || word.includes("://")) return false;
     const hasUpper = /[A-Z]/.test(word);
     const hasLower = /[a-z]/.test(word);
     const hasDigit = /[0-9]/.test(word);
     const classCount = [hasUpper, hasLower, hasDigit].filter(Boolean).length;
     if (classCount < 2) return false;
     return shannonEntropy(word) >= 3.6;
+  }
+
+  // Applies a regex replacement ONLY to raw text segments, never inside existing [TOKENS]
+  function replaceOutsideTokens(text, regex, replacer) {
+    const parts = text.split(/(\[[A-Z_]+_\d+\])/g);
+    for (let i = 0; i < parts.length; i += 2) {
+      parts[i] = parts[i].replace(regex, replacer);
+    }
+    return parts.join("");
   }
 
   const DETECTORS = [
@@ -94,7 +103,7 @@
     },
     {
       type: "AADHAAR",
-      regex: /\b\d{4}[\s-]\d{4}[\s-]\d{4}\b/g,
+      regex: /\b(?:\d{4}[\s-]\d{4}[\s-]\d{4}|\d{12})\b/g,
       verify: (val) => (isValidVerhoeff(val) ? "VERHOEFF VERIFIED" : "PATTERN MATCH")
     },
     {
@@ -120,7 +129,7 @@
     {
       type: "PERSON",
       isContextual: true,
-      regex: /\b(Employee:|Client:|Candidate:|Name:|Lead Engineer:|Dear|Mr\.|Ms\.|Dr\.)\s+([A-Z][a-z]+(?:\s+[A-Z][a-z]+){1,2})\b/g,
+      regex: /\b(Employee:|Client:|Candidate:|Name:|Lead Engineer:|Dear|Mr\.|Ms\.|Dr\.)[ \t]+([A-Z][a-z]+(?:[ \t]+[A-Z][a-z]+){1,2})\b/g,
       verify: () => "CONTEXTUAL NER"
     }
   ];
@@ -130,7 +139,9 @@
   }
 
   function scrubText(rawText, options = {}) {
-    const enabledRules = options.enabledRules || new Set(DETECTORS.map((d) => d.type).concat(["HIGH_ENTROPY", "CUSTOM"]));
+    const enabledRules =
+      options.enabledRules ||
+      new Set(DETECTORS.map((d) => d.type).concat(["HIGH_ENTROPY", "CUSTOM"]));
     const customTerms = (options.customTerms || []).map((t) => t.trim()).filter(Boolean);
 
     const tokenVault = new Map();
@@ -150,38 +161,44 @@
 
     let scrubbed = rawText;
 
-    // 1. Custom Enterprise Confidential Terms (longest first)
-    if (enabledRules.has("CUSTOM") && customTerms.length > 0) {
-      const sorted = [...customTerms].sort((a, b) => b.length - a.length);
-      for (const term of sorted) {
-        const rx = new RegExp(`\\b${escapeRegex(term)}\\b`, "gi");
-        scrubbed = scrubbed.replace(rx, (match) => register("CUSTOM", match, "CUSTOM POLICY"));
-      }
-    }
-
-    // 2. Structured PII Detectors + Checksums
+    // 1. Structured PII Detectors + Checksums
     for (const d of DETECTORS) {
       if (!enabledRules.has(d.type)) continue;
       if (d.isContextual) {
-        scrubbed = scrubbed.replace(d.regex, (full, prefix, name) => {
-          if (name.startsWith("[")) return full;
+        scrubbed = replaceOutsideTokens(scrubbed, d.regex, (full, prefix, name) => {
           return `${prefix} ${register(d.type, name, d.verify(name))}`;
         });
       } else {
-        scrubbed = scrubbed.replace(d.regex, (match) => {
-          if (match.startsWith("[")) return match;
+        scrubbed = replaceOutsideTokens(scrubbed, d.regex, (match) => {
           return register(d.type, match, d.verify(match));
         });
       }
     }
 
-    // 3. Unknown Secret Scanner (Shannon Entropy)
+    // 2. Custom Enterprise Confidential Terms (longest first)
+    if (enabledRules.has("CUSTOM") && customTerms.length > 0) {
+      const sorted = [...customTerms].sort((a, b) => b.length - a.length);
+      for (const term of sorted) {
+        const rx = new RegExp(`\\b${escapeRegex(term)}\\b`, "gi");
+        scrubbed = replaceOutsideTokens(scrubbed, rx, (match) =>
+          register("CUSTOM", match, "CUSTOM POLICY")
+        );
+      }
+    }
+
+    // 3. Unknown Secret Scanner (Shannon Entropy — supports symbols like !@#$)
     if (enabledRules.has("HIGH_ENTROPY")) {
-      scrubbed = scrubbed.replace(/\b[A-Za-z0-9_\-+=/.]{16,140}\b/g, (word) => {
-        if (word.startsWith("[") || !looksLikeHighEntropySecret(word)) return word;
-        const h = shannonEntropy(word).toFixed(2);
-        return register("HIGH_ENTROPY", word, `ENTROPY H=${h}`);
-      });
+      scrubbed = replaceOutsideTokens(
+        scrubbed,
+        /[A-Za-z0-9_\-+=/.!@#$%^&*~?]{16,140}/g,
+        (word) => {
+          const cleaned = word.replace(/[.,;:!?]+$/, "");
+          const trailing = word.slice(cleaned.length);
+          if (!looksLikeHighEntropySecret(cleaned)) return word;
+          const h = shannonEntropy(cleaned).toFixed(2);
+          return register("HIGH_ENTROPY", cleaned, `ENTROPY H=${h}`) + trailing;
+        }
+      );
     }
 
     return { scrubbed, tokenVault, entries };

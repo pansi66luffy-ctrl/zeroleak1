@@ -51,6 +51,7 @@ async function callGeminiAPI(scrubbedPrompt) {
 
 function generateOfflineResponse(scrubbedPrompt, tokens = []) {
   const find = (prefix) => tokens.find((t) => t.startsWith(`[${prefix}_`));
+  const findAll = (prefix) => tokens.filter((t) => t.startsWith(`[${prefix}_`));
   const lower = scrubbedPrompt.toLowerCase();
 
   const person = find("PERSON") || "Authorized User";
@@ -61,8 +62,9 @@ function generateOfflineResponse(scrubbedPrompt, tokens = []) {
   const card = find("CARD");
   const upi = find("UPI_ID");
   const amount = find("AMOUNT");
-  const secret = find("API_KEY") || find("HIGH_ENTROPY");
-  const custom = find("CUSTOM");
+  const ip = find("IP_ADDR");
+  const allCustom = findAll("CUSTOM").join(" / ");
+  const allSecrets = [...findAll("API_KEY"), ...findAll("HIGH_ENTROPY")].join(" and ");
 
   if (lower.includes("offer") || lower.includes("onboarding")) {
     return `Subject: Formal Onboarding & KYC Confirmation
@@ -75,7 +77,7 @@ Please confirm that the following compliance records are accurate:
 - Mobile: ${phone || "On File"}
 - Aadhaar: ${aadhaar || "Pending"}
 - PAN: ${pan || "Pending"}
-${custom ? `- Internal Project Code: ${custom}\n` : ""}
+${allCustom ? `- Confidential Scope: ${allCustom}\n` : ""}
 Reply by Friday to finalize activation.
 
 Regards,
@@ -98,11 +100,12 @@ Funds will reflect within 24 hours.`;
     return `P1 SECURITY CONTAINMENT REPORT
 
 Incident Lead: ${person} (${email || "On-Call"})
+Affected Host: ${ip || "Internal Server"}
 Estimated Exposure: ${amount || "Under Review"}
 
 Immediate Actions:
-1. Revoke exposed credential ${secret || "[CREDENTIAL]"} immediately across IAM consoles.
-2. Audit outbound logs for unauthorized access using ${custom || "affected services"}.
+1. Revoke exposed credentials (${allSecrets || "[CREDENTIAL]"}) immediately across IAM consoles.
+2. Isolate host ${ip || "affected node"} and audit outbound logs for ${allCustom || "affected services"}.
 3. Confirm key rotation with ${email || "Security Operations"}.`;
   }
 
